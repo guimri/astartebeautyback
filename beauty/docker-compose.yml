@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: astarte_beauty
+      POSTGRES_USER: astarte
+      POSTGRES_PASSWORD: astarte
+    ports:
+      - "5432:5432"
+    volumes:
+      - astarte_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U astarte -d astarte_beauty"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/astarte_beauty
+      SPRING_DATASOURCE_USERNAME: astarte
+      SPRING_DATASOURCE_PASSWORD: astarte
+    ports:
+      - "8080:8080"
+
+volumes:
+  astarte_postgres_data:
+  
