@@ -12,6 +12,7 @@ import com.astarte.beauty.mapper.CustomerMapper;
 import com.astarte.beauty.model.Address;
 import com.astarte.beauty.model.Customer;
 import com.astarte.beauty.model.Telefone;
+import com.astarte.beauty.model.enums.OperacaoLog;
 import com.astarte.beauty.model.enums.Perfil;
 import com.astarte.beauty.model.enums.TipoEndereco;
 import com.astarte.beauty.repository.CustomerRepository;
@@ -36,6 +37,7 @@ public class CustomerService {
     private final CustomerMapper mapper;
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicy passwordPolicy;
+    private final LogService logService;
 
     /* RF0021 - cadastrar cliente */
     @Transactional
@@ -64,7 +66,10 @@ public class CustomerService {
         customer.setRanking(0);
         customer.setEnderecos(toAddressEntities(request.enderecos(), customer));
 
-        return mapper.toResponse(customerRepository.save(customer));
+        Customer salvo = customerRepository.save(customer);
+        logService.registrar("Customer", OperacaoLog.INSERCAO, "Cadastro de cliente " + salvo.getCodigo(), salvo.getId());
+
+        return mapper.toResponse(salvo);
     }
 
     /* RF0024 - consulta de clientes por filtro combinado ou isolado */
@@ -102,7 +107,10 @@ public class CustomerService {
         customer.setTelefone(new Telefone(request.telefone().tipo(), request.telefone().ddd(), request.telefone().numero()));
         customer.setEmail(request.email());
 
-        return mapper.toResponse(customerRepository.save(customer));
+        Customer salvo = customerRepository.save(customer);
+        logService.registrar("Customer", OperacaoLog.ALTERACAO, "Alteração de cadastro do cliente " + salvo.getCodigo(), salvo.getId());
+
+        return mapper.toResponse(salvo);
     }
 
     /* RF0028 - alteração apenas de senha, sem exigir os demais dados cadastrais */
@@ -117,7 +125,8 @@ public class CustomerService {
         validarSenha(request.novaSenha(), request.confirmacaoNovaSenha());
 
         customer.setSenhaHash(passwordEncoder.encode(request.novaSenha()));
-        customerRepository.save(customer);
+        Customer salvo = customerRepository.save(customer);
+        logService.registrar("Customer", OperacaoLog.ALTERACAO, "Alteração de senha do cliente " + salvo.getCodigo(), salvo.getId());
     }
 
     /* RF0023 - inativar cadastro de cliente (soft delete, preserva histórico) */
@@ -125,7 +134,11 @@ public class CustomerService {
     public CustomerResponse inativar(UUID id) {
         Customer customer = buscarEntidade(id);
         customer.setAtivo(false);
-        return mapper.toResponse(customerRepository.save(customer));
+
+        Customer salvo = customerRepository.save(customer);
+        logService.registrar("Customer", OperacaoLog.ALTERACAO, "Inativação do cliente " + salvo.getCodigo(), salvo.getId());
+
+        return mapper.toResponse(salvo);
     }
 
     /* Exclusão real. Só é permitida quando não há pedidos vinculados ao cliente,
@@ -142,7 +155,9 @@ public class CustomerService {
             );
         }
 
+        String codigo = customer.getCodigo();
         customerRepository.delete(customer);
+        logService.registrar("Customer", OperacaoLog.ALTERACAO, "Exclusão do cliente " + codigo, id);
     }
 
     private Customer buscarEntidade(UUID id) {
@@ -196,7 +211,6 @@ public class CustomerService {
 
     /* RNF0035 - código único do cliente */
     private String gerarCodigo() {
-        long total = customerRepository.count();
-        return "CLI-" + String.format("%05d", total + 1);
+        return CodigoSequencial.proximo("CLI", customerRepository.findMaxCodigo("CLI"));
     }
 }
