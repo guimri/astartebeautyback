@@ -3,6 +3,7 @@ package com.astarte.beauty.repository;
 import com.astarte.beauty.model.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -11,4 +12,8 @@ import java.util.UUID;
 public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpecificationExecutor<Product> {
     Optional<Product> findByCodigo(String codigo);
     Optional<Product> findByCodigoBarras(String codigoBarras);
+    boolean existsByCodigoBarras(String codigoBarras);
+
+    @Query("select max(p.codigo) from Product p")
+    Optional<String> findMaxCodigo();
 }
