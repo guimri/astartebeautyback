@@ -96,6 +96,20 @@
 
 	<build>
 		<plugins>
+			<!-- A partir do JDK 23 o javac não roda annotation processors do classpath
+			     sozinho; declarar o Lombok aqui faz o build Maven funcionar em qualquer JDK >= 21 -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<annotationProcessorPaths>
+						<path>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+						</path>
+					</annotationProcessorPaths>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
