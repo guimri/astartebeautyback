@@ -18,9 +18,15 @@ public class CartController {
 
     private final CartService cartService;
 
+    /* revalidar=false: releitura periódica da tela, que só acompanha a expiração
+       do bloqueio (RN0044); as mudanças de estoque (RN0032) são aplicadas quando
+       o cliente abre o carrinho e na finalização da compra */
     @GetMapping
-    public ResponseEntity<CartResponse> listar(@PathVariable UUID clienteId) {
-        return ResponseEntity.ok(cartService.listar(clienteId));
+    public ResponseEntity<CartResponse> listar(
+            @PathVariable UUID clienteId,
+            @RequestParam(defaultValue = "true") boolean revalidar
+    ) {
+        return ResponseEntity.ok(cartService.listar(clienteId, revalidar));
     }
 
     @PostMapping("/itens")
@@ -38,6 +44,12 @@ public class CartController {
             @Valid @RequestBody CartItemUpdateRequest request
     ) {
         return ResponseEntity.ok(cartService.alterarQuantidade(clienteId, productId, request.quantidade()));
+    }
+
+    /* RNF0042 - dispensa a lista de itens retirados do carrinho */
+    @DeleteMapping("/removidos")
+    public ResponseEntity<CartResponse> dispensarRemovidos(@PathVariable UUID clienteId) {
+        return ResponseEntity.ok(cartService.dispensarRemovidos(clienteId));
     }
 
     @DeleteMapping("/itens/{productId}")

@@ -2,6 +2,7 @@ package com.astarte.beauty.controller;
 
 import com.astarte.beauty.dto.order.CheckoutRequest;
 import com.astarte.beauty.dto.order.OrderResponse;
+import com.astarte.beauty.service.CartService;
 import com.astarte.beauty.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final CartService cartService;
 
     @GetMapping
     public ResponseEntity<List<OrderResponse>> listar(@PathVariable UUID clienteId) {
@@ -35,6 +37,7 @@ public class OrderController {
             @PathVariable UUID clienteId,
             @Valid @RequestBody CheckoutRequest request
     ) {
+        cartService.prepararCompra(clienteId); // RN0032, RN0044, RNF0042 - em transação própria
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.finalizar(clienteId, request));
     }
 }

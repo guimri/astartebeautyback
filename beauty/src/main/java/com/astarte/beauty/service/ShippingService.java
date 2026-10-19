@@ -77,7 +77,7 @@ public class ShippingService {
             throw new BusinessException("CEP inválido para cálculo de frete.");
         }
 
-        CartResponse carrinho = cartService.listar(clienteId);
+        CartResponse carrinho = cartService.montar(clienteId);
         if (carrinho.itens().isEmpty()) {
             throw new BusinessException("O carrinho está vazio.");
         }

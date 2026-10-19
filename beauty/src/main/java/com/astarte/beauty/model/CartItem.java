@@ -32,4 +32,6 @@ public class CartItem {
 
     @Column(name = "adicionado_em", nullable = false)
     private LocalDateTime adicionadoEm;
+    @Column(name = "aviso_expiracao_enviado")
+    private Boolean avisoExpiracaoEnviado = false; // RN0044 - aviso antes do fim do bloqueio já enviado
 }

@@ -8,4 +8,7 @@ import java.util.UUID;
 
 public interface RemovedCartItemRepository extends JpaRepository<RemovedCartItem, UUID> {
     List<RemovedCartItem> findByCustomerId(UUID customerId);
+    List<RemovedCartItem> findByCustomerIdOrderByDataDesc(UUID customerId);
+    void deleteByCustomerId(UUID customerId);
+    void deleteByCustomerIdAndProductId(UUID customerId, UUID productId);
 }
