@@ -8,4 +8,5 @@ import java.util.UUID;
 
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
     List<Notification> findByCustomerIdOrderByDataDesc(UUID customerId);
+    List<Notification> findByCustomerIdAndLidaFalse(UUID customerId);
 }
