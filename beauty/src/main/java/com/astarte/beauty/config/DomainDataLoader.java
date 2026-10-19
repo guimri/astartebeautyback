@@ -8,9 +8,11 @@ import com.astarte.beauty.model.enums.Perfil;
 import com.astarte.beauty.repository.CustomerRepository;
 import com.astarte.beauty.repository.FornecedorRepository;
 import com.astarte.beauty.repository.GrupoPrecificacaoRepository;
+import com.astarte.beauty.service.SystemParamsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +62,8 @@ public class DomainDataLoader implements CommandLineRunner {
     private final FornecedorRepository fornecedorRepository;
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SystemParamsService systemParamsService;
+    private final JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -77,6 +81,14 @@ public class DomainDataLoader implements CommandLineRunner {
         USUARIOS.stream()
                 .filter(u -> !customerRepository.existsByEmail(u.email()))
                 .forEach(this::criarUsuarioInterno);
+
+        systemParamsService.atual(); // cria a linha de parâmetros com os valores iniciais, se ainda não existir
+
+        /* bases criadas antes da reentrada por troca (RF0054) têm o fornecedor
+           obrigatório na entrada em estoque; a reentrada não tem fornecedor.
+           O ddl-auto=update não remove NOT NULL, então o ajuste é feito aqui
+           (comando idempotente no PostgreSQL). */
+        jdbcTemplate.execute("ALTER TABLE stock_entries ALTER COLUMN fornecedor_id DROP NOT NULL");
 
         log.info("Carga de domínio concluída (RNF0013).");
     }

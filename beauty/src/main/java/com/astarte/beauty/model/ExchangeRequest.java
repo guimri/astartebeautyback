@@ -55,4 +55,8 @@ public class ExchangeRequest {
 
     @Column(name = "cupom_gerado_id")
     private UUID cupomGeradoId; // RF0045
+    @Column(name = "data_avaliacao")
+    private LocalDateTime dataAvaliacao; // RF0042 - autorização ou negação
+    @Column(name = "data_recebimento")
+    private LocalDateTime dataRecebimento; // RF0044
 }

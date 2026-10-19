@@ -92,17 +92,23 @@ public class CupomService {
 
     /* RN0036 - o excedente dos cupons vira um novo cupom de troca para o cliente */
     public Cupom gerarCupomTroco(Customer customer, BigDecimal valor, String numeroPedido) {
+        return gerarCupomTroca(customer, valor, "TROCO", "Cupom de troca gerado pelo excedente do pedido " + numeroPedido);
+    }
+
+    /* RN0036 (excedente dos cupons) e RF0045 (recebimento dos itens trocados):
+       cupom de troca disponibilizado ao cliente para compras futuras */
+    public Cupom gerarCupomTroca(Customer customer, BigDecimal valor, String prefixo, String descricao) {
         Cupom cupom = new Cupom();
         cupom.setCustomer(customer);
         cupom.setTipo(TipoCupom.TROCA);
-        cupom.setCodigo("TROCO-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        cupom.setCodigo(prefixo + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         cupom.setValor(valor);
         cupom.setUsado(false);
         cupom.setDataGeracao(LocalDateTime.now());
         cupom.setValidade(LocalDateTime.now().plusYears(1));
 
         Cupom salvo = cupomRepository.save(cupom);
-        logService.registrar("Cupom", OperacaoLog.INSERCAO, "Cupom de troca gerado pelo excedente do pedido " + numeroPedido,
+        logService.registrar("Cupom", OperacaoLog.INSERCAO, descricao,
                 Map.of("id", salvo.getId(), "codigo", salvo.getCodigo(), "valor", salvo.getValor()));
         return salvo;
     }
