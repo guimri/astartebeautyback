@@ -21,6 +21,10 @@ public record OrderResponse(
         CupomResponse cupomTrocaGerado, // RN0036
         OrderStatus status,
         LocalDateTime dataCriacao,
-        List<HistoricoStatusResponse> historico
+        List<HistoricoStatusResponse> historico,
+        AutorizacaoResponse autorizacao, // RN0037/RN0038 - vazio enquanto EM PROCESSAMENTO
+        UUID clienteId,
+        String clienteNome,
+        String clienteEmail
 ) {
 }

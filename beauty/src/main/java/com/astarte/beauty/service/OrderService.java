@@ -6,6 +6,7 @@ import com.astarte.beauty.dto.order.*;
 import com.astarte.beauty.dto.shipping.ShippingQuoteResponse;
 import com.astarte.beauty.exception.BusinessException;
 import com.astarte.beauty.exception.ResourceNotFoundException;
+import com.astarte.beauty.mapper.OrderMapper;
 import com.astarte.beauty.model.*;
 import com.astarte.beauty.model.enums.OperacaoLog;
 import com.astarte.beauty.model.enums.OrderStatus;
@@ -47,18 +48,19 @@ public class OrderService {
     private final AddressService addressService;
     private final CreditCardService creditCardService;
     private final LogService logService;
+    private final OrderMapper orderMapper;
+    private final RemovedCartItemRepository removedCartItemRepository;
 
     /* RF0025 - transações do cliente, mais recentes primeiro */
     @Transactional(readOnly = true)
     public List<OrderResponse> listar(UUID clienteId) {
         buscarCustomer(clienteId);
-        return orderRepository.findByCustomerIdOrderByDataCriacaoDesc(clienteId).stream().map(this::toResponse).toList();
+        return orderRepository.findByCustomerIdOrderByDataCriacaoDesc(clienteId).stream().map(orderMapper::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public OrderResponse buscarPorId(UUID clienteId, UUID pedidoId) {
-        Order order = buscarOrderDoCliente(clienteId, pedidoId);
-        return toResponse(order);
+        return orderMapper.toResponse(buscarOrderDoCliente(clienteId, pedidoId));
     }
 
     /* RF0033, RF0038 - finalização da compra. Tudo acontece numa única
@@ -75,7 +77,7 @@ public class OrderService {
 
         EnderecoResolvido endereco = resolverEndereco(clienteId, request);
 
-        CartResponse carrinho = cartService.listar(clienteId);
+        CartResponse carrinho = cartService.montar(clienteId);
         BigDecimal subtotal = carrinho.subtotal();
 
         /* RF0034 - frete calculado no servidor, nunca recebido do cliente */
@@ -113,7 +115,7 @@ public class OrderService {
         order.setCartoes(cartoesAplicados);
         order.setStatus(OrderStatus.EM_PROCESSAMENTO); // RF0038
         order.setDataCriacao(LocalDateTime.now());
-        order.setHistorico(List.of(new HistoricoStatus(OrderStatus.EM_PROCESSAMENTO, LocalDateTime.now(), customer.getEmail())));
+        order.setHistorico(new ArrayList<>(List.of(new HistoricoStatus(OrderStatus.EM_PROCESSAMENTO, LocalDateTime.now(), customer.getEmail()))));
 
         for (CartItem itemCarrinho : itensCarrinho) {
             Product product = itemCarrinho.getProduct();
@@ -140,9 +142,11 @@ public class OrderService {
 
         cupomService.marcarComoUsados(cuponsSelecionados, order.getNumero());
 
-        /* o carrinho é esvaziado, mas o "reservado" do produto permanece:
-           a baixa de estoque de verdade (RF0053) é fase futura */
+        /* o carrinho é esvaziado, mas os itens continuam reservados até a
+           validação do pagamento: baixa no estoque se APROVADA (RF0053) ou
+           desbloqueio se REPROVADA (RN0028) - ver ValidacaoPagamentoService */
         cartItemRepository.deleteByCustomerId(clienteId);
+        removedCartItemRepository.deleteByCustomerId(clienteId);
 
         Map<String, Object> dadosLog = new HashMap<>();
         dadosLog.put("id", order.getId());
@@ -158,7 +162,7 @@ public class OrderService {
                 .toList());
         logService.registrar("Order", OperacaoLog.INSERCAO, "Finalização da compra " + order.getNumero(), dadosLog);
 
-        return toResponse(order);
+        return orderMapper.toResponse(order);
     }
 
     /* RF0035, RN0023 - endereço existente ou novo. O novo endereço é validado
@@ -303,38 +307,5 @@ public class OrderService {
     private Customer buscarCustomer(UUID clienteId) {
         return customerRepository.findById(clienteId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cliente não encontrado."));
-    }
-
-    private OrderResponse toResponse(Order order) {
-        List<OrderItemResponse> itens = order.getItens().stream()
-                .map(i -> new OrderItemResponse(i.getProductId(), i.getNome(), i.getMarca(), List.copyOf(i.getCategorias()), i.getPrecoUnitario(), i.getQuantidade()))
-                .toList();
-
-        List<CupomAplicadoResponse> cupons = order.getCupons().stream()
-                .map(c -> new CupomAplicadoResponse(c.getCupomId(), c.getCodigo(), c.getTipo(), c.getValor()))
-                .toList();
-
-        List<CartaoAplicadoResponse> cartoes = order.getCartoes().stream()
-                .map(c -> new CartaoAplicadoResponse(c.getCartaoId(), c.getBandeira(), c.getUltimosDigitos(), c.getValor()))
-                .toList();
-
-        EnderecoSnapshot e = order.getEnderecoEntrega();
-        EnderecoSnapshotResponse endereco = new EnderecoSnapshotResponse(
-                e.getNomeEndereco(), e.getTipoResidencia(), e.getTipoLogradouro(), e.getLogradouro(),
-                e.getNumero(), e.getBairro(), e.getCep(), e.getCidade(), e.getEstado(), e.getPais()
-        );
-
-        var cupomTroca = order.getCupomTrocaGeradoId() == null ? null
-                : cupomRepository.findById(order.getCupomTrocaGeradoId()).map(cupomService::toResponse).orElse(null);
-
-        return new OrderResponse(
-                order.getId(), order.getNumero(), itens, endereco,
-                order.getSubtotal(), order.getFrete(), order.getTotal(),
-                cupons, cartoes, cupomTroca,
-                order.getStatus(), order.getDataCriacao(),
-                order.getHistorico().stream()
-                        .map(h -> new HistoricoStatusResponse(h.getStatus(), h.getData(), h.getResponsavel()))
-                        .toList()
-        );
     }
 }

@@ -4,12 +4,11 @@ import com.astarte.beauty.dto.log.LogEntryResponse;
 import com.astarte.beauty.model.LogEntry;
 import com.astarte.beauty.model.enums.OperacaoLog;
 import com.astarte.beauty.repository.LogEntryRepository;
+import com.astarte.beauty.security.UsuarioAtual;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +37,7 @@ public class LogService {
     public void registrar(String entidade, OperacaoLog operacao, String descricao, Object dados) {
         LogEntry log = new LogEntry();
         log.setDataHora(LocalDateTime.now());
-        log.setUsuario(usuarioAtual());
+        log.setUsuario(UsuarioAtual.identificacao());
         log.setEntidade(entidade);
         log.setOperacao(operacao);
         log.setDescricao(descricao);
@@ -58,14 +57,6 @@ public class LogService {
                 .map(l -> new LogEntryResponse(l.getId(), l.getDataHora(), l.getUsuario(), l.getEntidade(),
                         l.getOperacao(), l.getDescricao(), l.getDados()))
                 .toList();
-    }
-
-    private String usuarioAtual() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
-            return auth.getName();
-        }
-        return "sistema";
     }
 
     private String serializar(Object dados) {

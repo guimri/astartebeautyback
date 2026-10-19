@@ -10,6 +10,7 @@ public record OrderItemResponse(
         String marca,
         List<String> categorias,
         BigDecimal precoUnitario,
-        int quantidade
+        int quantidade,
+        int quantidadeTrocada // RF0041 - unidades já incluídas em pedidos de troca
 ) {
 }
