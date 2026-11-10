@@ -90,6 +90,11 @@ public class DomainDataLoader implements CommandLineRunner {
            (comando idempotente no PostgreSQL). */
         jdbcTemplate.execute("ALTER TABLE stock_entries ALTER COLUMN fornecedor_id DROP NOT NULL");
 
+        /* RNF0011 - índices usados pela agregação da análise de vendas (RF0055) */
+        jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_orders_status_data ON orders (status, data_criacao)");
+        jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items (order_id)");
+        jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_order_item_categorias_item ON order_item_categorias (order_item_id)");
+
         log.info("Carga de domínio concluída (RNF0013).");
     }
 
