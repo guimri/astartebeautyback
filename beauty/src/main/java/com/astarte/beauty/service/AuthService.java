@@ -2,6 +2,7 @@ package com.astarte.beauty.service;
 
 import com.astarte.beauty.dto.auth.LoginRequest;
 import com.astarte.beauty.dto.auth.LoginResponse;
+import com.astarte.beauty.dto.customer.CustomerResponse;
 import com.astarte.beauty.mapper.CustomerMapper;
 import com.astarte.beauty.model.Customer;
 import com.astarte.beauty.repository.CustomerRepository;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -40,5 +42,17 @@ public class AuthService {
         String token = jwtService.generateToken(customer.getEmail(), Map.of("perfil", customer.getPerfil().name()));
 
         return new LoginResponse(token, customerMapper.toResponse(customer));
+    }
+
+    /* sessão restaurada pelo token: o cadastro é relido, e um cliente inativado
+       depois do login perde a sessão (RF0023) */
+    @Transactional(readOnly = true)
+    public CustomerResponse usuarioAtual(UUID id) {
+        Customer customer = customerRepository.findById(id)
+                .orElseThrow(() -> new BadCredentialsException("Sessão expirada. Entre novamente."));
+        if (!customer.isAtivo()) {
+            throw new DisabledException("Este cadastro está inativo.");
+        }
+        return customerMapper.toResponse(customer);
     }
 }
