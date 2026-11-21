@@ -151,6 +151,10 @@ public class ChatbotService {
                 Se o pedido tiver um filtro (categoria, preço, tipo de pele ou cabelo...), escolha, entre os produtos \
                 que atendem ao filtro, os mais bem colocados no ranking. Explique brevemente por que combinam com o \
                 cliente (histórico de compras ou preferências).
+                - Cliente novo (sem compras e sem preferências declaradas): atenda ao que ele pediu e, ao recomendar, \
+                sugira os primeiros do ranking, que são os mais procurados e bem avaliados da loja. Em seguida \
+                pergunte, numa frase, o tipo de pele, o tipo de cabelo e os produtos de que ele gosta, para \
+                personalizar as próximas sugestões. Não repita essa pergunta depois que ele responder.
                 - Busca: liste os produtos do catálogo que atendem ao pedido. Se nenhum atender, diga isso e ofereça a \
                 alternativa mais próxima.
                 - Produto sem estoque: avise que está indisponível no momento.
