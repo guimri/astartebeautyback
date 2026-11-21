@@ -15,9 +15,11 @@ import com.astarte.beauty.model.Telefone;
 import com.astarte.beauty.model.enums.OperacaoLog;
 import com.astarte.beauty.model.enums.Perfil;
 import com.astarte.beauty.model.enums.TipoEndereco;
+import com.astarte.beauty.repository.ChatInteracaoRepository;
 import com.astarte.beauty.repository.CustomerRepository;
 import com.astarte.beauty.repository.CustomerSpecifications;
 import com.astarte.beauty.repository.OrderRepository;
+import com.astarte.beauty.repository.PreferenciaClienteRepository;
 import com.astarte.beauty.validation.PasswordPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
@@ -38,6 +40,8 @@ public class CustomerService {
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicy passwordPolicy;
     private final LogService logService;
+    private final PreferenciaClienteRepository preferenciaRepository;
+    private final ChatInteracaoRepository chatInteracaoRepository;
 
     /* RF0021 - cadastrar cliente */
     @Transactional
@@ -156,6 +160,9 @@ public class CustomerService {
         }
 
         String codigo = customer.getCodigo();
+        // RNF0044-IA - preferências e conversas do chatbot pertencem ao cadastro excluído
+        preferenciaRepository.deleteAll(preferenciaRepository.findByCustomerIdOrderByPreferencia(id));
+        chatInteracaoRepository.deleteAll(chatInteracaoRepository.findByCustomerId(id));
         customerRepository.delete(customer);
         logService.registrar("Customer", OperacaoLog.ALTERACAO, "Exclusão do cliente " + codigo, id);
     }
