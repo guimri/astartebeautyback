@@ -58,6 +58,8 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/produtos/**").permitAll()
                         .requestMatchers("/api/clientes/**").permitAll() // TEMPORÁRIO: só pra passar os testes automatizados
+                        /* RNF0044-IA - o chatbot é usado pelo perfil cliente (critério da atividade) */
+                        .requestMatchers("/api/chat/**").hasRole("CLIENTE")
                         /* RF0055 - análise gerencial somente para o perfil administrador (critério da atividade) */
                         .requestMatchers("/api/admin/analise/**").hasRole("ADMINISTRADOR")
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMINISTRADOR", "GERENTE")
