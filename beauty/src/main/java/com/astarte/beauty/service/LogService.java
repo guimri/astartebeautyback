@@ -52,7 +52,9 @@ public class LogService {
         Specification<LogEntry> porUsuario = (root, query, cb) ->
                 usuario == null || usuario.isBlank() ? null : cb.equal(root.get("usuario"), usuario);
 
-        return logEntryRepository.findAll(Specification.allOf(porEntidade, porUsuario), Sort.by(Sort.Direction.DESC, "dataHora"))
+        /* RNF0011 - os 500 registros mais recentes que atendem ao filtro */
+        return logEntryRepository.findAll(Specification.allOf(porEntidade, porUsuario),
+                        org.springframework.data.domain.PageRequest.of(0, 500, Sort.by(Sort.Direction.DESC, "dataHora")))
                 .stream()
                 .map(l -> new LogEntryResponse(l.getId(), l.getDataHora(), l.getUsuario(), l.getEntidade(),
                         l.getOperacao(), l.getDescricao(), l.getDados()))
