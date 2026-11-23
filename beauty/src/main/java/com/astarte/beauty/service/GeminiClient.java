@@ -22,10 +22,15 @@ import java.util.Map;
    o backend validar os produtos sugeridos antes de mostrar ao cliente.
 
    A chave vem da variável de ambiente GEMINI_API_KEY (nunca versionada). Se o
-   modelo principal estiver sobrecarregado ou fora do ar, tenta o de reserva. */
+   modelo principal estiver sobrecarregado ou fora do ar, tenta os de reserva; se
+   todos estiverem sobrecarregados (HTTP 503/429, comum no plano gratuito),
+   espera um pouco e tenta de novo, até 3 rodadas. */
 @Slf4j
 @Component
 public class GeminiClient {
+
+    private static final int RODADAS = 3;
+    private static final long[] ESPERA_MS = {0, 2000, 4000}; // pausa antes de cada rodada
 
     private static final String URL = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
 
@@ -37,10 +42,13 @@ public class GeminiClient {
 
     public GeminiClient(@Value("${astarte.gemini.api-key:}") String chave,
                         @Value("${astarte.gemini.modelo:gemini-3.5-flash-lite}") String modelo,
-                        @Value("${astarte.gemini.modelo-reserva:gemini-3.1-flash-lite}") String modeloReserva,
-                        @Value("${astarte.gemini.tempo-limite-segundos:25}") int tempoLimite) {
+                        @Value("${astarte.gemini.modelo-reserva:gemini-3.1-flash-lite}") List<String> modelosReserva,
+                        @Value("${astarte.gemini.tempo-limite-segundos:15}") int tempoLimite) {
         this.chave = chave == null ? "" : chave.trim();
-        this.modelos = List.of(modelo, modeloReserva);
+        List<String> lista = new java.util.ArrayList<>();
+        lista.add(modelo.trim());
+        modelosReserva.stream().map(String::trim).filter(m -> !m.isBlank() && !lista.contains(m)).forEach(lista::add);
+        this.modelos = List.copyOf(lista);
         this.tempoLimite = Duration.ofSeconds(tempoLimite);
     }
 
@@ -73,33 +81,50 @@ public class GeminiClient {
             throw new IllegalStateException("Falha ao montar a requisição para a IA.", e);
         }
 
-        for (String modelo : modelos) {
+        java.util.Set<String> recusados = new java.util.HashSet<>();
+        tentativas:
+        for (int rodada = 0; rodada < RODADAS; rodada++) {
             try {
-                HttpRequest requisicao = HttpRequest.newBuilder(URI.create(URL.formatted(modelo)))
-                        .timeout(tempoLimite)
-                        .header("Content-Type", "application/json; charset=utf-8")
-                        .header("x-goog-api-key", chave)
-                        .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
-                        .build();
-                HttpResponse<String> resposta = http.send(requisicao, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-                if (resposta.statusCode() == 200) {
-                    JsonNode raiz = mapper.readTree(resposta.body());
-                    String texto = raiz.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
-                    if (!texto.isBlank()) {
-                        return new Resposta(mapper.readTree(texto), modelo);
-                    }
-                    log.warn("Gemini {} respondeu sem conteúdo: {}", modelo, resposta.body());
-                } else {
-                    log.warn("Gemini {} respondeu HTTP {}: {}", modelo, resposta.statusCode(), resposta.body());
-                    if (resposta.statusCode() == 400 || resposta.statusCode() == 403) {
-                        break; // chave inválida ou requisição recusada: o reserva também recusaria
-                    }
-                }
+                Thread.sleep(ESPERA_MS[rodada]);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
-            } catch (Exception e) {
-                log.warn("Falha ao chamar o Gemini {}: {}", modelo, e.getMessage());
+            }
+            for (String modelo : modelos) {
+                if (recusados.contains(modelo)) {
+                    continue;
+                }
+                try {
+                    HttpRequest requisicao = HttpRequest.newBuilder(URI.create(URL.formatted(modelo)))
+                            .timeout(tempoLimite)
+                            .header("Content-Type", "application/json; charset=utf-8")
+                            .header("x-goog-api-key", chave)
+                            .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                            .build();
+                    HttpResponse<String> resposta = http.send(requisicao, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                    if (resposta.statusCode() == 200) {
+                        JsonNode raiz = mapper.readTree(resposta.body());
+                        String texto = raiz.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+                        if (!texto.isBlank()) {
+                            return new Resposta(mapper.readTree(texto), modelo);
+                        }
+                        log.warn("Gemini {} respondeu sem conteúdo: {}", modelo, resposta.body());
+                    } else {
+                        log.warn("Gemini {} respondeu HTTP {} (rodada {}): {}", modelo, resposta.statusCode(), rodada + 1,
+                                resposta.body());
+                        if (resposta.statusCode() == 401 || resposta.statusCode() == 403) {
+                            break tentativas; // chave inválida ou sem permissão: repetir não adianta
+                        }
+                        if (resposta.statusCode() == 400 || resposta.statusCode() == 404) {
+                            recusados.add(modelo); // modelo não aceita a requisição: não tenta de novo
+                        }
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break tentativas;
+                } catch (Exception e) {
+                    log.warn("Falha ao chamar o Gemini {}: {}", modelo, e.getMessage());
+                }
             }
         }
         throw new BusinessException("O assistente está indisponível no momento. Tente novamente em instantes.");
