@@ -18,4 +18,11 @@ public final class UsuarioAtual {
         }
         return "sistema";
     }
+
+    /* RN0014 - ex.: temPerfil("GERENTE") para a autorização do gerente de vendas */
+    public static boolean temPerfil(String perfil) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> ("ROLE_" + perfil).equals(a.getAuthority()));
+    }
 }
