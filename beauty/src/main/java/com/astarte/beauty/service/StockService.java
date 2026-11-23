@@ -26,6 +26,25 @@ public class StockService {
     private final ProductService productService;
     private final LogService logService;
 
+    @Transactional(readOnly = true)
+    public java.util.List<StockEntryResponse> listar(java.util.UUID produtoId) {
+        java.util.List<StockEntry> entradas = produtoId == null
+                ? stockEntryRepository.findTop300ByOrderByDataEntradaDesc()
+                : stockEntryRepository.findByProductIdOrderByDataEntradaDesc(produtoId);
+        return entradas.stream().map(e -> new StockEntryResponse(
+                e.getId(),
+                e.getProduct().getId(),
+                e.getQuantidade(),
+                e.getValorCusto(),
+                e.getFornecedor() == null ? null : e.getFornecedor().getId(),
+                e.getFornecedor() == null ? null : e.getFornecedor().getNome(),
+                e.getDataEntrada(),
+                e.getOrigem(),
+                e.getProduct().getEstoque(),
+                e.getProduct().getPreco()
+        )).toList();
+    }
+
     /* RF0051, RN0050, RN0051, RN0061, RN0062, RNF0064 */
     @Transactional
     public StockEntryResponse registrarEntrada(StockEntryRequest request) {
