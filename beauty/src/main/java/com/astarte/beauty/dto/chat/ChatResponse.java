@@ -8,6 +8,7 @@ import java.util.UUID;
 public record ChatResponse(
         UUID interacaoId,
         String resposta,
+        String alertaSeguranca, // orientação de segurança quando o pedido envolve risco; null se não houver
         List<ProdutoSugerido> produtos,
         List<String> preferenciasSalvas,
         Integer modeloVersao,

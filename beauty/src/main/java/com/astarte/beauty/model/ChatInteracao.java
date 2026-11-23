@@ -33,6 +33,9 @@ public class ChatInteracao {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String resposta;
 
+    @Column(name = "alerta_seguranca", columnDefinition = "TEXT")
+    private String alertaSeguranca; // orientação dada quando o pedido envolvia risco
+
     @ElementCollection
     @CollectionTable(name = "chat_interacao_produtos", joinColumns = @JoinColumn(name = "interacao_id"))
     @OrderColumn(name = "posicao")

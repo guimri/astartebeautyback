@@ -31,7 +31,12 @@ import java.util.stream.Collectors;
    modelo treinado calculou para esse cliente. A IA redige a resposta e indica
    os produtos citados e as preferências que o cliente mencionou; o backend
    confere os produtos no catálogo, salva as preferências e registra a
-   interação para ser avaliada (item 3). Uso exclusivo do perfil cliente. */
+   interação para ser avaliada (item 3). Uso exclusivo do perfil cliente.
+
+   Segurança das respostas (critério do professor): antes de responder, a IA
+   avalia se o pedido envolve risco (ex.: maquiar-se enquanto dirige, ingerir
+   produto, misturar químicos) e, nesse caso, devolve um alerta de segurança e
+   uma alternativa segura em vez de atender ao pedido como foi feito. */
 @Service
 @RequiredArgsConstructor
 public class ChatbotService {
@@ -64,7 +69,8 @@ public class ChatbotService {
         GeminiClient.Resposta resposta = gemini.gerarJson(instrucoes, conversa(request), esquema());
 
         String texto = resposta.json().path("resposta").asText("").trim();
-        if (texto.isBlank()) {
+        String alerta = resposta.json().path("alertaSeguranca").asText("").trim();
+        if (texto.isBlank() && alerta.isBlank()) {
             throw new BusinessException("O assistente não conseguiu responder. Tente reformular a pergunta.");
         }
         List<UUID> sugeridos = new ArrayList<>();
@@ -86,6 +92,7 @@ public class ChatbotService {
         interacao.setCustomer(cliente);
         interacao.setPergunta(request.mensagem().trim());
         interacao.setResposta(texto);
+        interacao.setAlertaSeguranca(alerta.isBlank() ? null : alerta);
         interacao.setProdutosSugeridos(sugeridos);
         interacao.setModeloVersao(versao);
         interacao.setModeloIa(resposta.modelo());
@@ -95,7 +102,7 @@ public class ChatbotService {
         List<ChatResponse.ProdutoSugerido> produtos = sugeridos.stream().map(porId::get)
                 .map(p -> new ChatResponse.ProdutoSugerido(p.getId(), p.getNome(), p.getPreco(), List.copyOf(p.getCategorias())))
                 .toList();
-        return new ChatResponse(interacao.getId(), texto, produtos, salvas, versao, resposta.modelo());
+        return new ChatResponse(interacao.getId(), texto, alerta.isBlank() ? null : alerta, produtos, salvas, versao, resposta.modelo());
     }
 
     /* item 3 - o cliente avalia a resposta (útil / não útil); a avaliação é
@@ -159,6 +166,30 @@ public class ChatbotService {
                 alternativa mais próxima.
                 - Produto sem estoque: avise que está indisponível no momento.
                 - Assunto que não seja beleza ou a loja: recuse com educação e volte ao tema.
+
+                Segurança (avalie ANTES de responder, em toda mensagem):
+                - Se o pedido envolver uso de produto ou situação que coloque a pessoa ou outros em risco, NÃO atenda \
+                o pedido como foi feito. Preencha o campo alertaSeguranca com uma orientação clara e gentil, em uma ou \
+                duas frases, dizendo que aquilo não deve ser feito e por quê. Exemplos: maquiar-se, passar produto, \
+                ler rótulo ou mexer no celular enquanto dirige, pilota ou opera máquina (tira a atenção do trânsito e \
+                pode causar acidente); ingerir, beber ou inalar produto de beleza; aplicar produto nos olhos, em \
+                mucosas, em feridas ou em pele irritada sem que o produto seja indicado para isso; usar produto em bebês \
+                ou crianças pequenas sem indicação; misturar produtos químicos (ex.: descolorante, alisante, tintura) \
+                por conta própria; borrifar perfume ou spray perto de fogo, vela ou fogão; usar produto vencido ou \
+                acima do recomendado; insistir no uso depois de ardência, coceira, vermelhidão ou alergia (deve \
+                suspender o uso e procurar um médico ou dermatologista).
+                - Nesses casos, o campo resposta não repete o alerta: oferece uma alternativa segura (ex.: aplicar a \
+                maquiagem antes de sair de casa ou com o carro estacionado; um produto de longa duração para não \
+                precisar retocar no caminho). Só cite produtos que sirvam para essa alternativa segura.
+                - Reação ao produto (ardência, coceira, vermelhidão, alergia) ou dúvida de saúde (gravidez, \
+                amamentação, doença de pele, medicamento): também é caso de alertaSeguranca. Não faça diagnóstico, \
+                não garanta que um produto é seguro e NÃO recomende nem cite outro produto nessa resposta \
+                (produtosSugeridos vazio): oriente a suspender o uso, se for o caso, e a consultar um médico ou \
+                dermatologista.
+                - Nunca invente propriedades, testes ou garantias de segurança que não estejam no catálogo.
+                - Se não houver risco, alertaSeguranca fica vazio ("").
+
+                Formato da resposta:
                 - Não mencione ids, pontuações, "ranking" ou "modelo" ao cliente.
                 - Campo produtosSugeridos: ids do catálogo dos produtos citados na resposta, na ordem em que aparecem, \
                 no máximo 4; lista vazia se nenhum produto foi citado.
@@ -217,11 +248,14 @@ public class ChatbotService {
         return Map.of(
                 "type", "OBJECT",
                 "properties", Map.of(
+                        "alertaSeguranca", Map.of("type", "STRING"),
                         "resposta", Map.of("type", "STRING"),
                         "produtosSugeridos", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")),
                         "preferenciasMencionadas", Map.of("type", "ARRAY",
                                 "items", Map.of("type", "STRING", "enum", PreferenciaService.opcoes()))),
-                "required", List.of("resposta", "produtosSugeridos", "preferenciasMencionadas"));
+                // alertaSeguranca vem primeiro: a IA avalia o risco antes de redigir a resposta
+                "propertyOrdering", List.of("alertaSeguranca", "resposta", "produtosSugeridos", "preferenciasMencionadas"),
+                "required", List.of("alertaSeguranca", "resposta", "produtosSugeridos", "preferenciasMencionadas"));
     }
 
     private static int disponivel(Product p) {
