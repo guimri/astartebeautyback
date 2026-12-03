@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /* RNF0044-IA item 1 - integração com a IA generativa Google Gemini (API REST
-   generateContent). Escolha do grupo: o Gemini tem plano gratuito, bom
+   generateContent). Escolha de projeto: o Gemini tem plano gratuito, bom
    desempenho em português e resposta em JSON com esquema definido, o que deixa
    o backend validar os produtos sugeridos antes de mostrar ao cliente.
 

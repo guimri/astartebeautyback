@@ -17,10 +17,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/* RF0036/RF0037 (listar/selecionar cupom válido), RN0033, RN0036. A validação
-   completa da forma de pagamento após a finalização (RN0037) fica fora do
-   escopo desta entrega - aqui só garantimos que o cupom pertence ao cliente,
-   ainda não foi usado e está dentro da validade. */
+/* RF0036/RF0037 (listar/selecionar cupom válido), RN0033, RN0036. Aqui só
+   garantimos que o cupom pertence ao cliente, ainda não foi usado e está dentro
+   da validade; a validação da forma de pagamento após a finalização (RN0037)
+   fica em ValidacaoPagamentoService. */
 @Service
 @RequiredArgsConstructor
 public class CupomService {

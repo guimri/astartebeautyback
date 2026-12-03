@@ -17,7 +17,7 @@ import java.util.*;
 
 /* RNF0044-IA - preferências do cliente usadas na recomendação.
 
-   Decisão do grupo (o DRS não define como obtê-las): as preferências são as
+   Decisão de projeto (o DRS não define como obtê-las): as preferências são as
    mesmas características usadas para descrever os produtos - categorias
    (RN0012) e indicações de uso - para que o modelo treinado consiga ligar o
    que o cliente declara ao que o produto oferece. O cliente marca as opções na

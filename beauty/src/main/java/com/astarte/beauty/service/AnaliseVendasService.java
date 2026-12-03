@@ -21,11 +21,11 @@ import java.util.Map;
    RN0071 - agrupamento por mês; RN0072 - período de 1 a 24 meses (parâmetros do sistema);
    RN0073 - mês sem vendas vale R$ 0,00, mantendo a linha contínua.
 
-   Critérios da atividade definidos pelo professor (valem para todos os grupos):
+   Critérios da atividade definidos pelo professor (valem para toda a turma):
    - somente compras com status ENTREGUE entram no cálculo. O RN0074 do DRS também
      considera APROVADA e EM TRANSPORTE; prevalece o critério da atividade;
    - a medida é o valor total das vendas em reais;
-   - a compra entra no mês da data da compra (decisão do grupo), passando a contar
+   - a compra entra no mês da data da compra (decisão de projeto), passando a contar
      quando chega a ENTREGUE. */
 @Service
 @RequiredArgsConstructor

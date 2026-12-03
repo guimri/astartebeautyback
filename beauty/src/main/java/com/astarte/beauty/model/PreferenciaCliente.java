@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /* RNF0044-IA - preferências declaradas pelo cliente. O DRS não define como
-   elas são obtidas; decisão do grupo: o cliente as marca na aba "Preferências"
+   elas são obtidas; decisão de projeto: o cliente as marca na aba "Preferências"
    da Minha Conta e o chatbot também as registra quando o cliente as menciona
    na conversa (origem PERFIL ou CHAT). São usadas no treinamento do modelo de
    recomendação como características do cliente. */
