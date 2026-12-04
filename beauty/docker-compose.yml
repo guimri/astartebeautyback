@@ -20,6 +20,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # chave do Gemini, segredo do JWT e origens do CORS (ver .env.example)
+    env_file:
+      - path: .env
+        required: false
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/astarte_beauty
       SPRING_DATASOURCE_USERNAME: astarte

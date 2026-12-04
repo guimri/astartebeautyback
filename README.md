@@ -4,6 +4,8 @@ API REST do e-commerce de produtos de beleza **Astarte Beauty**, desenvolvido pa
 
 Aqui ficam os dados e as regras de negócio. A interface web (loja e administração) está em [astarte-beauty-front](https://github.com/guimri/astarte-beauty-front).
 
+> **Para instalar, popular o banco e publicar o sistema, siga o [INSTALACAO_E_DEPLOY.md](INSTALACAO_E_DEPLOY.md).**
+
 ## Tecnologias
 
 - Java 21 + Spring Boot 4.1 (Web MVC, Data JPA/Hibernate, Security, Validation)
@@ -35,7 +37,7 @@ O código fica em `beauty/src/main/java/com/astarte/beauty/`:
 
 ### Banco de dados
 
-As tabelas são criadas e atualizadas pelo Hibernate (`spring.jpa.hibernate.ddl-auto=update`), sem scripts de migração. Na inicialização, o `DomainDataLoader` carrega o que ainda não existir:
+A pasta [`database/`](database) tem o script de criação das tabelas (`01_criacao_tabelas.sql`) e o script de carga com os dados da apresentação (`02_carga_dados.sql`). O Hibernate mantém as tabelas atualizadas com as entidades (`spring.jpa.hibernate.ddl-auto=update`). Na inicialização, o `DomainDataLoader` carrega o que ainda não existir:
 
 - grupos de precificação (Essencial, Premium, Perfumaria, Promocional) e fornecedores
 - usuários internos (administrador e gerente de vendas)
@@ -51,9 +53,9 @@ O login (`POST /api/auth/login`) devolve um token JWT, válido por 120 minutos, 
 | `GERENTE` | Administração (`/api/admin/**`), exceto a análise de vendas |
 | `ADMINISTRADOR` | Toda a administração, inclusive `/api/admin/analise/**` |
 
-O catálogo (`GET /api/produtos/**`) e o Swagger são públicos. O CORS libera `http://localhost:5173`, onde roda o front.
+O catálogo (`GET /api/produtos/**`) e o Swagger são públicos. O CORS libera os endereços de `CORS_ORIGINS` (padrão `http://localhost:5173`, onde roda o front).
 
-> **Atenção:** `/api/clientes/**` está liberado sem autenticação (`permitAll`) de forma temporária, para os testes automatizados. Isso precisa ser revisto antes de qualquer uso real.
+> **Atenção:** `/api/clientes/**` está liberado sem autenticação (`permitAll`), porque os testes automatizados (Cypress) preparam os dados chamando essas rotas diretamente. Por isso, nelas o back-end não confere se o cliente logado é o dono do recurso. Isso precisa ser revisto antes de qualquer uso real.
 
 ### Tarefas agendadas
 
@@ -72,57 +74,17 @@ Todas as inserções e alterações ficam registradas no log de transações (`G
 
 ## Como rodar
 
-### Pré-requisitos
-
-- JDK 21 ou superior (o `pom.xml` declara o Lombok como annotation processor, então a build funciona também em JDK 23+)
-- Docker (para o PostgreSQL)
-- Chave da API do Gemini, só para o chatbot: crie uma em https://aistudio.google.com/apikey
-
-### 1. Subir o banco
-
-```bash
-cd beauty
-docker compose up -d db
-```
-
-Isso sobe o PostgreSQL 17 em `localhost:5432` (base `astarte_beauty`, usuário e senha `astarte`), com os dados num volume do Docker.
-
-### 2. Configurar a chave do Gemini (opcional)
-
-A chave vem da variável de ambiente `GEMINI_API_KEY` e nunca deve ser escrita no `application.properties`. Sem ela, a API funciona normalmente, mas o chatbot fica indisponível.
+O passo a passo completo, com versões das ferramentas, criação e carga do banco, chaves de API e deploy, está no
+[INSTALACAO_E_DEPLOY.md](INSTALACAO_E_DEPLOY.md). Resumo, a partir da pasta `beauty`:
 
 ```powershell
-# PowerShell, só para a sessão atual
-$env:GEMINI_API_KEY = "sua-chave"
-# ou de forma permanente (abra um novo terminal depois)
-setx GEMINI_API_KEY "sua-chave"
+docker compose up -d --wait db           # PostgreSQL 17 em localhost:5432
+# criar e popular o banco com ../database/*.sql (ver INSTALACAO_E_DEPLOY.md, item 3)
+Copy-Item .env.example .env              # e preencha GEMINI_API_KEY
+.\mvnw.cmd spring-boot:run               # bash: ./mvnw spring-boot:run
 ```
 
-```bash
-# bash
-export GEMINI_API_KEY="sua-chave"
-```
-
-### 3. Rodar a API
-
-```bash
-cd beauty
-./mvnw spring-boot:run        # Windows: .\mvnw.cmd spring-boot:run
-```
-
-A API sobe em **http://localhost:8080**. A primeira execução baixa as dependências do Maven. Também é possível abrir a pasta no IntelliJ e rodar `AstarteBeautyApiApplication`.
-
-- Swagger UI: http://localhost:8080/swagger-ui.html
-- OpenAPI (JSON): http://localhost:8080/v3/api-docs
-
-### Alternativa: tudo no Docker
-
-```bash
-cd beauty
-docker compose up -d --build
-```
-
-Sobe o banco e a API (imagem construída pelo `Dockerfile`). Nesse modo, a `GEMINI_API_KEY` não é repassada ao container, então o chatbot fica indisponível. Para desenvolver, prefira subir só o serviço `db` e rodar a API pelo Maven. Se o container `api` estiver ocupando a porta 8080, pare-o com `docker compose stop api`.
+A API sobe em **http://localhost:8080**. Swagger UI: http://localhost:8080/swagger-ui.html
 
 ### Acessos iniciais
 
@@ -130,17 +92,17 @@ Sobe o banco e a API (imagem construída pelo `Dockerfile`). Nesse modo, a `GEMI
 |---|---|---|
 | Administrador | `admin@astarte.com` | `Admin@2026` |
 | Gerente de vendas | `gerente@astarte.com` | `Gerente@2026` |
-
-Clientes se cadastram pelo front (`/cadastrar`) ou por `POST /api/clientes`. O front tem scripts que populam a base com vendas e clientes de demonstração (`npm run massa:analise` e `npm run massa:chatbot`).
+| Clientes da carga | ver o cabeçalho de `database/02_carga_dados.sql` | `SenhaForte@123` |
 
 ## Configuração
 
-Principais propriedades de `beauty/src/main/resources/application.properties`:
+Principais propriedades de `beauty/src/main/resources/application.properties`. Chaves e segredos ficam no `beauty/.env` (modelo em `beauty/.env.example`), que não vai para o git:
 
 | Propriedade | Padrão | Descrição |
 |---|---|---|
 | `spring.datasource.*` | `localhost:5432/astarte_beauty`, `astarte`/`astarte` | Conexão com o PostgreSQL |
-| `astarte.jwt.secret` | chave de desenvolvimento | Chave de assinatura do JWT (**troque em produção**) |
+| `astarte.jwt.secret` | `${JWT_SECRET}` ou chave de desenvolvimento | Chave de assinatura do JWT (**troque em produção**) |
+| `astarte.cors.origens` | `${CORS_ORIGINS}` ou `http://localhost:5173` | Endereços do front liberados no CORS |
 | `astarte.jwt.expiration-minutes` | `120` | Validade do token |
 | `astarte.pagamento.atraso-validacao-segundos` | `15` | Tempo até a operadora simulada responder |
 | `astarte.operadora.finais-recusados` | `0002` | Finais de cartão sempre recusados |
