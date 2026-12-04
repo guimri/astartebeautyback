@@ -2,7 +2,6 @@ package com.astarte.beauty.service;
 
 import com.astarte.beauty.dto.chat.ChatRequest;
 import com.astarte.beauty.dto.chat.ChatResponse;
-import com.astarte.beauty.dto.recomendacao.FeedbackResponse;
 import com.astarte.beauty.exception.BusinessException;
 import com.astarte.beauty.exception.ResourceNotFoundException;
 import com.astarte.beauty.model.ChatInteracao;
@@ -14,7 +13,6 @@ import com.astarte.beauty.repository.ProductRepository;
 import com.astarte.beauty.repository.RecomendacaoDadosRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -122,18 +120,6 @@ public class ChatbotService {
                 "Avaliação de resposta do chatbot: " + (util ? "útil" : "não útil"),
                 Map.of("interacaoId", interacao.getId().toString(), "util", util,
                         "produtosSugeridos", interacao.getProdutosSugeridos().stream().map(UUID::toString).toList()));
-    }
-
-    @Transactional(readOnly = true)
-    public List<FeedbackResponse> avaliacoesRecentes() {
-        Map<UUID, String> nomes = new HashMap<>();
-        productRepository.findAll().forEach(p -> nomes.put(p.getId(), p.getNome()));
-        return interacoes.avaliadas(PageRequest.of(0, 50)).stream()
-                .map(i -> new FeedbackResponse(i.getId(), i.getCustomer().getNome(), i.getCustomer().getEmail(),
-                        i.getPergunta(), i.getResposta(),
-                        i.getProdutosSugeridos().stream().map(id -> nomes.getOrDefault(id, id.toString())).toList(),
-                        i.getUtil(), i.getDataAvaliacao(), i.getModeloVersao()))
-                .toList();
     }
 
     /* ---------- montagem da requisição à IA ---------- */

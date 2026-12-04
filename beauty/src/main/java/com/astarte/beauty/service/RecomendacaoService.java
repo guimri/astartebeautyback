@@ -1,14 +1,8 @@
 package com.astarte.beauty.service;
 
-import com.astarte.beauty.dto.recomendacao.ModeloResponse;
-import com.astarte.beauty.dto.recomendacao.RankingClienteResponse;
-import com.astarte.beauty.model.Customer;
 import com.astarte.beauty.model.ModeloRecomendacao;
-import com.astarte.beauty.model.Product;
 import com.astarte.beauty.model.enums.OperacaoLog;
-import com.astarte.beauty.repository.CustomerRepository;
 import com.astarte.beauty.repository.ModeloRecomendacaoRepository;
-import com.astarte.beauty.repository.ProductRepository;
 import com.astarte.beauty.repository.RecomendacaoDadosRepository;
 import com.astarte.beauty.repository.RecomendacaoDadosRepository.ProdutoAtivo;
 import com.astarte.beauty.security.UsuarioAtual;
@@ -33,8 +27,7 @@ import java.util.concurrent.Executors;
    Incorporação de dados novos: uma verificação periódica compara o resumo
    dos dados (assinatura) com o do último treino e retreina quando entram
    vendas, preferências ou produtos; uma avaliação no chat dispara o retreino
-   na hora. O administrador também pode treinar manualmente. Cada treino gera
-   uma nova versão, guardada na base com os dados usados e o resultado. */
+   na hora. Cada treino gera uma nova versão, guardada na base com os dados usados e o resultado. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -43,8 +36,6 @@ public class RecomendacaoService {
     private final RecomendacaoDadosRepository dados;
     private final ModeloRecomendacaoRepository modelos;
     private final LogService logService;
-    private final CustomerRepository customerRepository;
-    private final ProductRepository productRepository;
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final ExecutorService segundoPlano = Executors.newSingleThreadExecutor(r -> {
@@ -90,7 +81,7 @@ public class RecomendacaoService {
         });
     }
 
-    public synchronized ModeloResponse treinar(String motivo) {
+    public synchronized void treinar(String motivo) {
         long inicio = System.currentTimeMillis();
         String assinatura = dados.assinatura();
 
@@ -168,7 +159,6 @@ public class RecomendacaoService {
                 Map.of("motivo", motivo, "clientes", clientes.size(), "produtos", produtos.size(),
                         "itensVendidos", itensVendidos, "feedbacksUteis", uteis, "feedbacksNaoUteis", naoUteis));
         log.info("Modelo de recomendação v{} treinado ({}) em {} ms", modelo.getVersao(), motivo, modelo.getDuracaoMs());
-        return ModeloResponse.de(modelo);
     }
 
     /* ---------- recomendação ---------- */
@@ -190,45 +180,6 @@ public class RecomendacaoService {
     public Integer versaoAtual() {
         ModeloCarregado carregado = carregar();
         return carregado == null ? null : carregado.versao();
-    }
-
-    /* recomendações do modelo atual para cada cliente com dados de treino
-       (mostra que clientes com históricos distintos recebem sugestões diferentes) */
-    public List<RankingClienteResponse> rankingsDosClientes() {
-        List<Product> ativos = productRepository.ativosComCategorias();
-        Map<UUID, Product> porId = new HashMap<>();
-        Map<UUID, List<String>> candidatos = new LinkedHashMap<>();
-        for (Product p : ativos) {
-            porId.put(p.getId(), p);
-            if (p.getEstoque() - p.getReservado() > 0) {
-                candidatos.put(p.getId(), ModeloFatoracao.caracteristicasProduto(p.getId(), p.getCategorias(), p.getIndicacaoUso()));
-            }
-        }
-        Map<UUID, Set<String>> preferencias = new HashMap<>();
-        dados.preferencias().forEach(p -> preferencias.computeIfAbsent(p.clienteId(), k -> new TreeSet<>()).add(p.preferencia()));
-        Map<UUID, List<String>> comprou = new HashMap<>();
-        dados.compras().forEach(c -> comprou.computeIfAbsent(c.clienteId(), k -> new ArrayList<>())
-                .add(porId.get(c.produtoId()).getNome() + " (" + c.quantidade() + ")"));
-        Set<UUID> clientes = new HashSet<>(comprou.keySet());
-        dados.avaliacoes().forEach(a -> clientes.add(a.clienteId()));
-
-        return customerRepository.findAllById(clientes).stream()
-                .sorted(Comparator.comparing(Customer::getNome))
-                .map(c -> {
-                    Set<String> prefs = preferencias.getOrDefault(c.getId(), Set.of());
-                    List<RankingClienteResponse.ProdutoPontuado> top = recomendar(c.getId(), prefs, candidatos).stream()
-                            .limit(3)
-                            .map(r -> new RankingClienteResponse.ProdutoPontuado(r.produtoId(), porId.get(r.produtoId()).getNome(),
-                                    List.copyOf(porId.get(r.produtoId()).getCategorias()), r.pontuacao()))
-                            .toList();
-                    return new RankingClienteResponse(c.getId(), c.getNome(), c.getEmail(), List.copyOf(prefs),
-                            comprou.getOrDefault(c.getId(), List.of()).stream().sorted().toList(), top);
-                })
-                .toList();
-    }
-
-    public List<ModeloResponse> historico() {
-        return modelos.findTop20ByOrderByVersaoDesc().stream().map(ModeloResponse::de).toList();
     }
 
     private ModeloCarregado carregar() {

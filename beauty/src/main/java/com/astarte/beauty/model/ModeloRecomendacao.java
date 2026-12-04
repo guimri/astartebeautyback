@@ -28,7 +28,7 @@ public class ModeloRecomendacao {
     private LocalDateTime dataTreino;
 
     @Column(nullable = false)
-    private String motivo; // INICIAL, NOVOS_DADOS, FEEDBACK, PREFERENCIAS, MANUAL
+    private String motivo; // INICIAL, NOVOS_DADOS, FEEDBACK, PREFERENCIAS
 
     @Column(nullable = false)
     private String responsavel;

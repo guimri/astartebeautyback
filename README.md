@@ -65,7 +65,7 @@ O catálogo (`GET /api/produtos/**`) e o Swagger são públicos. O CORS libera `
 
 ### Chatbot e recomendação
 
-- **Modelo próprio** (`ModeloFatoracao`, `RecomendacaoService`): fatoração de matrizes treinada com compras, preferências e avaliações do chatbot. Cada treino gera uma versão em `modelos_recomendacao`. O modelo também é retreinado na hora quando o cliente avalia uma resposta, e o administrador pode treinar manualmente.
+- **Modelo próprio** (`ModeloFatoracao`, `RecomendacaoService`): fatoração de matrizes treinada com compras, preferências e avaliações do chatbot. Cada treino gera uma versão em `modelos_recomendacao`. O modelo também é retreinado na hora quando o cliente avalia uma resposta ou altera as preferências.
 - **IA generativa** (`ChatbotService`, `GeminiClient`): o Gemini redige a resposta a partir do catálogo, do histórico do cliente e do ranking do modelo. Antes de responder, avalia se o pedido envolve risco e, nesse caso, devolve um alerta de segurança e uma alternativa segura. Se o modelo principal estiver sobrecarregado, usa os modelos de reserva.
 
 Todas as inserções e alterações ficam registradas no log de transações (`GET /api/admin/logs`).
@@ -164,7 +164,6 @@ A lista completa, com os formatos, está no Swagger.
 | Chatbot | `POST /api/chat/mensagens`, `PATCH /api/chat/interacoes/{id}/avaliacao` |
 | Administração | `/api/admin/produtos`, `/estoque`, `/pedidos`, `/trocas`, `/parametros`, `/logs` |
 | Análise de vendas | `GET /api/admin/analise/vendas`, `GET /api/admin/analise/categorias` |
-| Recomendação | `/api/admin/recomendacao/modelos`, `/modelos/treinar`, `/avaliacoes`, `/clientes` |
 | Domínio | `GET /api/admin/grupos-precificacao`, `GET /api/admin/fornecedores` |
 
 ## Testes
